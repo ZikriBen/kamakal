@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/lib/AuthContext'
 import { saveWeight, getWeightHistory, loadProfile } from '@/lib/store'
 import { ArrowRight, Plus } from 'lucide-react'
+import { validateWeight } from '@/lib/validation'
 
 export default function WeightTracker({ onBack }) {
   const { user } = useAuth()
@@ -24,7 +25,10 @@ export default function WeightTracker({ onBack }) {
 
   useEffect(() => { load() }, [user?.uid])
 
+  const newWeightErr = validateWeight(newWeight)
+
   const handleSave = async () => {
+    if (newWeightErr) return
     const w = parseFloat(newWeight)
     if (!w) return
     const today = new Date().toISOString().split('T')[0]
@@ -93,9 +97,10 @@ export default function WeightTracker({ onBack }) {
               step="0.1"
               value={newWeight}
               onChange={(e) => setNewWeight(e.target.value)}
-              className="w-full px-3 py-3 rounded-xl border bg-muted/30 text-center text-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className={`w-full px-3 py-3 rounded-xl border bg-muted/30 text-center text-xl font-bold focus:outline-none focus:ring-2 focus:ring-primary/20 ${newWeightErr ? 'border-red-400' : ''}`}
               autoFocus
             />
+            {newWeightErr && <p className="text-[10px] text-red-500 mt-0.5">{newWeightErr.error}</p>}
             <div className="flex gap-2">
               <button onClick={() => setShowInput(false)}
                 className="flex-1 py-2.5 rounded-xl border hover:bg-muted text-sm">ביטול</button>
@@ -112,69 +117,103 @@ export default function WeightTracker({ onBack }) {
         )}
 
         {/* Weight chart */}
-        {history.length > 1 && (
-          <div className="bg-white rounded-2xl border p-5">
-            <h3 className="font-semibold mb-4 text-center">גרף משקל</h3>
-            <svg viewBox="0 0 300 150" className="w-full" dir="ltr">
-              {/* Grid lines */}
-              {[0, 0.25, 0.5, 0.75, 1].map((pct) => (
-                <g key={pct}>
-                  <line x1="35" y1={10 + pct * 120} x2="290" y2={10 + pct * 120}
-                    stroke="var(--border, #e5e7eb)" strokeWidth="0.5" />
-                  <text x="30" y={14 + pct * 120} textAnchor="end" fill="var(--muted-foreground, #9ca3af)" fontSize="8">
-                    {(maxW - pct * range).toFixed(0)}
-                  </text>
-                </g>
-              ))}
+        {history.length > 1 && (() => {
+          const chartH = 120, padTop = 15, padBot = 25, padL = 38, padR = 10, svgW = 300, svgH = chartH + padTop + padBot
+          const pts = history.map((h, i) => ({
+            x: padL + (i / (history.length - 1)) * (svgW - padL - padR),
+            y: padTop + ((maxW - h.weight) / range) * chartH,
+            ...h,
+          }))
+          const areaPoints = pts.map(p => `${p.x},${p.y}`).join(' ')
+          const areaPath = `${pts[0].x},${padTop + chartH} ${areaPoints} ${pts[pts.length - 1].x},${padTop + chartH}`
 
-              {/* Target weight line */}
-              {targetWeight && targetWeight >= minW && targetWeight <= maxW && (
-                <line
-                  x1="35" y1={10 + ((maxW - targetWeight) / range) * 120}
-                  x2="290" y2={10 + ((maxW - targetWeight) / range) * 120}
-                  stroke="#f59e0b" strokeWidth="1" strokeDasharray="4 3"
-                />
-              )}
+          return (
+            <div className="bg-white rounded-2xl border p-5">
+              <h3 className="font-semibold mb-4 text-center">גרף משקל</h3>
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full" dir="ltr">
+                <defs>
+                  <linearGradient id="weightFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#22c55e" stopOpacity="0.25" />
+                    <stop offset="100%" stopColor="#22c55e" stopOpacity="0.02" />
+                  </linearGradient>
+                  <filter id="glow">
+                    <feGaussianBlur stdDeviation="2" result="blur" />
+                    <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+                  </filter>
+                </defs>
 
-              {/* Line chart */}
-              <polyline
-                fill="none"
-                stroke="var(--primary, #22c55e)"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={history.map((h, i) => {
-                  const x = 40 + (i / (history.length - 1)) * 245
-                  const y = 10 + ((maxW - h.weight) / range) * 120
-                  return `${x},${y}`
-                }).join(' ')}
-              />
-
-              {/* Data points */}
-              {history.map((h, i) => {
-                const x = 40 + (i / (history.length - 1)) * 245
-                const y = 10 + ((maxW - h.weight) / range) * 120
-                return (
-                  <g key={h.date}>
-                    <circle cx={x} cy={y} r="3" fill="var(--primary, #22c55e)" />
-                    {(i === 0 || i === history.length - 1 || i % Math.ceil(history.length / 5) === 0) && (
-                      <text x={x} y="145" textAnchor="middle" fill="var(--muted-foreground, #9ca3af)" fontSize="7">
-                        {new Date(h.date + 'T00:00:00').getDate()}/{new Date(h.date + 'T00:00:00').getMonth() + 1}
-                      </text>
-                    )}
+                {/* Grid lines */}
+                {[0, 0.25, 0.5, 0.75, 1].map((pct) => (
+                  <g key={pct}>
+                    <line x1={padL} y1={padTop + pct * chartH} x2={svgW - padR} y2={padTop + pct * chartH}
+                      stroke="#f0f0f0" strokeWidth="0.5" />
+                    <text x={padL - 4} y={padTop + pct * chartH + 3} textAnchor="end" fill="#b0b0b0" fontSize="7" fontFamily="sans-serif">
+                      {(maxW - pct * range).toFixed(0)}
+                    </text>
                   </g>
-                )
-              })}
-            </svg>
+                ))}
 
-            {targetWeight && (
-              <div className="flex items-center gap-2 justify-center mt-2">
-                <div className="w-4 h-px bg-amber-400 border-t border-dashed border-amber-400" />
-                <span className="text-xs text-muted-foreground">יעד: {targetWeight} ק״ג</span>
-              </div>
-            )}
-          </div>
-        )}
+                {/* Target weight line */}
+                {targetWeight && targetWeight >= minW && targetWeight <= maxW && (
+                  <g>
+                    <line
+                      x1={padL} y1={padTop + ((maxW - targetWeight) / range) * chartH}
+                      x2={svgW - padR} y2={padTop + ((maxW - targetWeight) / range) * chartH}
+                      stroke="#f59e0b" strokeWidth="1" strokeDasharray="5 3" opacity="0.7"
+                    />
+                    <text
+                      x={svgW - padR + 2} y={padTop + ((maxW - targetWeight) / range) * chartH + 3}
+                      fill="#f59e0b" fontSize="6" fontFamily="sans-serif"
+                    >🎯</text>
+                  </g>
+                )}
+
+                {/* Area fill */}
+                <polygon points={areaPath} fill="url(#weightFill)" />
+
+                {/* Line */}
+                <polyline
+                  fill="none"
+                  stroke="#22c55e"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  filter="url(#glow)"
+                  points={areaPoints}
+                />
+
+                {/* Data points + labels */}
+                {pts.map((p, i) => {
+                  const showLabel = i === 0 || i === pts.length - 1 || i % Math.ceil(pts.length / 5) === 0
+                  const isLast = i === pts.length - 1
+                  return (
+                    <g key={p.date}>
+                      {isLast && <circle cx={p.x} cy={p.y} r="6" fill="#22c55e" opacity="0.15" />}
+                      <circle cx={p.x} cy={p.y} r={isLast ? 4 : 3} fill="#fff" stroke="#22c55e" strokeWidth={isLast ? 2.5 : 1.5} />
+                      {isLast && (
+                        <text x={p.x} y={p.y - 8} textAnchor="middle" fill="#22c55e" fontSize="8" fontWeight="bold" fontFamily="sans-serif">
+                          {p.weight}
+                        </text>
+                      )}
+                      {showLabel && (
+                        <text x={p.x} y={svgH - 3} textAnchor="middle" fill="#b0b0b0" fontSize="7" fontFamily="sans-serif">
+                          {new Date(p.date + 'T00:00:00').getDate()}/{new Date(p.date + 'T00:00:00').getMonth() + 1}
+                        </text>
+                      )}
+                    </g>
+                  )
+                })}
+              </svg>
+
+              {targetWeight && (
+                <div className="flex items-center gap-2 justify-center mt-2">
+                  <div className="w-5 border-t border-dashed border-amber-400" />
+                  <span className="text-[10px] text-muted-foreground">יעד: {targetWeight} ק״ג</span>
+                </div>
+              )}
+            </div>
+          )
+        })()}
 
         {/* History list */}
         {history.length > 0 && (

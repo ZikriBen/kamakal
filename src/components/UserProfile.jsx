@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/lib/AuthContext'
 import { loadProfile, saveProfile } from '@/lib/store'
 import { Save, Flame, Scale, LogOut } from 'lucide-react'
+import { validateHeight, validateWeight, validateAge } from '@/lib/validation'
 
 export default function UserProfile({ showToast, onCalories, onWeight }) {
   const { user, logout } = useAuth()
@@ -19,6 +20,15 @@ export default function UserProfile({ showToast, onCalories, onWeight }) {
   const update = (key, value) => {
     setProfile((prev) => ({ ...prev, [key]: value }))
     setSaved(false)
+  }
+
+  const heightErr = validateHeight(profile.height)
+  const weightErr = validateWeight(profile.weight)
+  const ageErr = validateAge(profile.age)
+  const targetWeightErr = validateWeight(profile.targetWeight)
+
+  const applyHeightSuggestion = () => {
+    if (heightErr?.suggestion) update('height', String(heightErr.suggestion))
   }
 
   const save = async () => {
@@ -147,8 +157,9 @@ export default function UserProfile({ showToast, onCalories, onWeight }) {
                 value={profile.age || ''}
                 onChange={(e) => update('age', e.target.value)}
                 placeholder="30"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${ageErr ? 'border-red-400' : ''}`}
               />
+              {ageErr && <p className="text-[10px] text-red-500 mt-0.5">{ageErr.error}</p>}
             </div>
             <div>
               <label className="block text-xs text-muted-foreground mb-1">גובה (ס״מ)</label>
@@ -157,8 +168,17 @@ export default function UserProfile({ showToast, onCalories, onWeight }) {
                 value={profile.height || ''}
                 onChange={(e) => update('height', e.target.value)}
                 placeholder="170"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20"
+                step="any"
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${heightErr ? 'border-red-400' : ''}`}
               />
+              {heightErr && (
+                <p className="text-[10px] text-red-500 mt-0.5">
+                  {heightErr.error}
+                  {heightErr.suggestion && (
+                    <button onClick={applyHeightSuggestion} className="underline mr-1 font-medium">תקן</button>
+                  )}
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs text-muted-foreground mb-1">משקל (ק״ג)</label>
@@ -167,8 +187,9 @@ export default function UserProfile({ showToast, onCalories, onWeight }) {
                 value={profile.weight || ''}
                 onChange={(e) => update('weight', e.target.value)}
                 placeholder="70"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${weightErr ? 'border-red-400' : ''}`}
               />
+              {weightErr && <p className="text-[10px] text-red-500 mt-0.5">{weightErr.error}</p>}
             </div>
           </div>
 
@@ -208,13 +229,15 @@ export default function UserProfile({ showToast, onCalories, onWeight }) {
               value={profile.targetWeight || ''}
               onChange={(e) => update('targetWeight', e.target.value)}
               placeholder="65"
-              className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${targetWeightErr ? 'border-red-400' : ''}`}
             />
+            {targetWeightErr && <p className="text-[10px] text-red-500 mt-0.5">{targetWeightErr.error}</p>}
           </div>
 
           <button
             onClick={save}
-            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2"
+            disabled={heightErr || weightErr || ageErr || targetWeightErr}
+            className="w-full py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition-colors flex items-center justify-center gap-2 disabled:opacity-40"
           >
             <Save size={18} />
             {saved ? 'נשמר!' : 'שמור'}

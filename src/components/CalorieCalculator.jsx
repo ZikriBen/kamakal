@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useAuth } from '@/lib/AuthContext'
 import { loadProfile } from '@/lib/store'
 import { ArrowRight } from 'lucide-react'
+import { validateHeight, validateWeight, validateAge } from '@/lib/validation'
 
 const ACTIVITY_LABELS = {
   sedentary: 'יושבני (ללא פעילות)',
@@ -33,7 +34,16 @@ export default function CalorieCalculator({ onBack }) {
     })
   }, [user?.uid])
 
+  const heightErr = validateHeight(height)
+  const weightErr = validateWeight(weight)
+  const ageErr = validateAge(age)
+
+  const applyHeightSuggestion = () => {
+    if (heightErr?.suggestion) setHeight(String(heightErr.suggestion))
+  }
+
   const calculate = () => {
+    if (heightErr || weightErr || ageErr) return
     const w = parseFloat(weight), h = parseFloat(height), a = parseFloat(age)
     if (!gender || !w || !h || !a || !activity) return
 
@@ -83,17 +93,25 @@ export default function CalorieCalculator({ onBack }) {
             <div>
               <label className="block text-xs text-muted-foreground mb-1">גיל</label>
               <input type="number" value={age} onChange={(e) => setAge(e.target.value)} placeholder="30"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${ageErr ? 'border-red-400' : ''}`} />
+              {ageErr && <p className="text-[10px] text-red-500 mt-0.5">{ageErr.error}</p>}
             </div>
             <div>
               <label className="block text-xs text-muted-foreground mb-1">גובה (ס״מ)</label>
-              <input type="number" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="170"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20" />
+              <input type="number" value={height} onChange={(e) => setHeight(e.target.value)} placeholder="170" step="any"
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${heightErr ? 'border-red-400' : ''}`} />
+              {heightErr && (
+                <p className="text-[10px] text-red-500 mt-0.5">
+                  {heightErr.error}
+                  {heightErr.suggestion && <button onClick={applyHeightSuggestion} className="underline mr-1 font-medium">תקן</button>}
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs text-muted-foreground mb-1">משקל (ק״ג)</label>
               <input type="number" value={weight} onChange={(e) => setWeight(e.target.value)} placeholder="70"
-                className="w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20" />
+                className={`w-full px-3 py-2.5 rounded-xl border bg-muted/30 text-sm text-center focus:outline-none focus:ring-2 focus:ring-primary/20 ${weightErr ? 'border-red-400' : ''}`} />
+              {weightErr && <p className="text-[10px] text-red-500 mt-0.5">{weightErr.error}</p>}
             </div>
           </div>
 
