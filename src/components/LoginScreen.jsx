@@ -1,12 +1,14 @@
 import { useAuth } from '@/lib/AuthContext'
 
+const debugMode = import.meta.env.VITE_DEBUG === 'true'
+
 export default function LoginScreen() {
   const { loginWithGoogle, loginAsGuest } = useAuth()
 
   return (
     <div className="flex flex-col items-center justify-center h-screen bg-gradient-to-b from-green-50 to-white px-4">
-      <div className="text-center space-y-6 max-w-sm">
-        <img src="/new_logo.png" alt="כמהקל?" className="w-80 h-80 mx-auto object-contain" />
+      <div className="text-center max-w-sm">
+        <img src="/new_logo.png" alt="כמהקל?" className="mx-auto object-contain mb-6" style={{ width: '18rem', height: '18rem' }} />
 
         <button
           onClick={loginWithGoogle}
@@ -21,12 +23,14 @@ export default function LoginScreen() {
           התחברות עם Google
         </button>
 
-        <button
-          onClick={loginAsGuest}
-          className="w-full px-6 py-3 text-sm text-muted-foreground hover:text-foreground transition-colors"
-        >
-          כניסה כאורח
-        </button>
+        {debugMode && (
+          <button
+            onClick={loginAsGuest}
+            className="w-full px-6 py-3 mt-3 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            כניסה כאורח
+          </button>
+        )}
       </div>
     </div>
   )
