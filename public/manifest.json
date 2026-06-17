@@ -1,0 +1,10 @@
+{
+  "name": "כמהקל?",
+  "short_name": "כמהקל",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#16a34a",
+  "dir": "rtl",
+  "lang": "he"
+}
